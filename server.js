@@ -48,6 +48,7 @@ wss.on('connection', (ws) => {
                 mySymbol = 'X';
                 games[myGameId] = {
                     players: { X: ws, O: null },
+                    names: { X: msg.name || 'Joueur X', O: 'Joueur O' },
                     board: Array(9).fill(null),
                     scores: { X: 0, O: 0, draw: 0 },
                     currentTurn: 'X'
@@ -69,17 +70,18 @@ wss.on('connection', (ws) => {
                 myGameId = code;
                 mySymbol = 'O';
                 games[code].players.O = ws;
+                games[code].names.O = msg.name || 'Joueur O';
                 const game = games[code];
 
                 ws.send(JSON.stringify({
                     type: 'joined', gameId: code, symbol: 'O',
-                    board: game.board, scores: game.scores, current: game.currentTurn
+                    board: game.board, scores: game.scores, names: game.names, current: game.currentTurn
                 }));
 
                 if (game.players.X) {
                     game.players.X.send(JSON.stringify({
                         type: 'opponentJoined',
-                        board: game.board, scores: game.scores, current: game.currentTurn
+                        board: game.board, scores: game.scores, names: game.names, current: game.currentTurn
                     }));
                 }
                 break;
