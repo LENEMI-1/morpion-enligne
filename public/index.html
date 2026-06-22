@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Morpion — Jouer en ligne</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap');
+
+    :root {
+      --bg: #0d0f14;
+      --surface: #161920;
+      --border: #252a35;
+      --x-color: #e84d6a;
+      --o-color: #4db8e8;
+      --x-glow: rgba(232, 77, 106, 0.35);
+      --o-glow: rgba(77, 184, 232, 0.35);
+      --text: #e8eaf0;
+      --muted: #6b7280;
+      --accent: #f0c040;
+      --win-line: rgba(240, 192, 64, 0.6);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+
+    /* Grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    /* Header */
+    header {
+      text-align: center;
+    }
+
+    header h1 {
+      font-family: 'Space Mono', monospace;
+      font-size: 2.2rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+
+    header h1 span.x {
+      color: var(--x-color);
+    }
+
+    header h1 span.o {
+      color: var(--o-color);
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 6px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%;
+    }
+
+    /* Lobby screen */
+    #lobby {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .lobby-actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .btn {
+      padding: 14px 20px;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 0.01em;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-x {
+      background: var(--x-color);
+      color: #fff;
+      box-shadow: 0 0 20px var(--x-glow);
+    }
+
+    .btn-x:hover {
+      box-shadow: 0 0 30px var(--x-glow);
+      filter: brightness(1.1);
+    }
+
+    .btn-o {
+      background: var(--o-color);
+      color: #0d0f14;
+      box-shadow: 0 0 20px var(--o-glow);
+    }
+
+    .btn-o:hover {
+      box-shadow: 0 0 30px var(--o-glow);
+      filter: brightness(1.1);
+    }
+
+    .btn-neutral {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-neutral:hover {
+      border-color: var(--muted);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #0d0f14;
+      font-weight: 700;
+    }
+
+    .btn-accent:hover {
+      filter: brightness(1.1);
+    }
+
+    .separator {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .separator::before,
+    .separator::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .join-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    .join-form input {
+      flex: 1;
+      padding: 12px 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      font-size: 1rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .join-form input:focus {
+      border-color: var(--o-color);
+    }
+
+    .join-form input::placeholder {
+      color: var(--muted);
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    /* Waiting screen */
+    #waiting {
+      display: none;
+      text-align: center;
+    }
+
+    .game-code {
+      font-family: 'Space Mono', monospace;
+      font-size: 2.4rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.15em;
+      margin: 12px 0;
+      text-shadow: 0 0 20px rgba(240, 192, 64, 0.4);
+    }
+
+    .share-link {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      word-break: break-all;
+      text-align: left;
+      margin: 8px 0;
+      font-family: 'Space Mono', monospace;
+    }
+
+    .pulse {
+      width: 10px;
+      height: 10px;
+      background: var(--accent);
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 8px;
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      50% {
+        opacity: 0.4;
+        transform: scale(0.7);
+      }
+    }
+
+    /* Game screen */
+    #game {
+      display: none;
+    }
+
+    /* Score bar */
+    .score-bar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .score-player {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      transition: all 0.3s;
+    }
+
+    .score-player.x {
+      border-color: var(--x-color);
+      background: rgba(232, 77, 106, 0.08);
+    }
+
+    .score-player.o {
+      border-color: var(--o-color);
+      background: rgba(77, 184, 232, 0.08);
+    }
+
+    .score-player.active-turn.x {
+      box-shadow: 0 0 16px var(--x-glow);
+      border-color: var(--x-color);
+    }
+
+    .score-player.active-turn.o {
+      box-shadow: 0 0 16px var(--o-glow);
+      border-color: var(--o-color);
+    }
+
+    .score-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .score-symbol {
+      font-family: 'Space Mono', monospace;
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .score-symbol.x {
+      color: var(--x-color);
+    }
+
+    .score-symbol.o {
+      color: var(--o-color);
+    }
+
+    .score-num {
+      font-size: 1.8rem;
+      font-weight: 700;
+      font-family: 'Space Mono', monospace;
+    }
+
+    .score-me {
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .score-draw {
+      text-align: center;
+    }
+
+    .score-draw .score-label {
+      display: block;
+    }
+
+    .score-draw .score-num {
+      font-size: 1.2rem;
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+    }
+
+    /* Status */
+    #status-msg {
+      text-align: center;
+      font-size: 0.9rem;
+      color: var(--muted);
+      min-height: 24px;
+      margin-bottom: 12px;
+      transition: all 0.3s;
+    }
+
+    #status-msg.x {
+      color: var(--x-color);
+      font-weight: 600;
+    }
+
+    #status-msg.o {
+      color: var(--o-color);
+      font-weight: 600;
+    }
+
+    #status-msg.win {
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    /* Board */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 0 auto;
+      width: 100%;
+      aspect-ratio: 1;
+      position: relative;
+    }
+
+    .cell {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.18s;
+      font-size: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cell:hover:not(.taken):not(.blocked) {
+      border-color: var(--muted);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .cell.taken {
+      cursor: default;
+    }
+
+    .cell.blocked {
+      cursor: not-allowed;
+    }
+
+    .cell.win-cell.x {
+      background: rgba(232, 77, 106, 0.15);
+      border-color: var(--x-color);
+      box-shadow: inset 0 0 16px var(--x-glow);
+    }
+
+    .cell.win-cell.o {
+      background: rgba(77, 184, 232, 0.15);
+      border-color: var(--o-color);
+      box-shadow: inset 0 0 16px var(--o-glow);
+    }
+
+    /* SVG X and O */
+    .cell svg {
+      width: 52%;
+      height: 52%;
+      transition: all 0.25s cubic-bezier(.34, 1.56, .64, 1);
+      transform: scale(0);
+    }
+
+    .cell.taken svg {
+      transform: scale(1);
+    }
+
+    /* Actions */
+    .game-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .game-actions .btn {
+      flex: 1;
+      padding: 10px;
+      font-size: 0.85rem;
+    }
+
+    /* Chat */
+    .chat-section {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .chat-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      padding: 4px 0;
+      user-select: none;
+    }
+
+    .chat-toggle:hover {
+      color: var(--text);
+    }
+
+    .chat-messages {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      height: 120px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.85rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .chat-msg {
+      display: flex;
+      gap: 6px;
+      align-items: flex-start;
+      line-height: 1.4;
+    }
+
+    .chat-msg .from {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      padding-top: 1px;
+    }
+
+    .chat-msg .from.x {
+      color: var(--x-color);
+    }
+
+    .chat-msg .from.o {
+      color: var(--o-color);
+    }
+
+    .chat-msg .from.sys {
+      color: var(--muted);
+    }
+
+    .chat-msg .text {
+      color: var(--text);
+    }
+
+    .chat-input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .chat-input-row input {
+      flex: 1;
+      padding: 10px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .chat-input-row input:focus {
+      border-color: var(--muted);
+    }
+
+    .chat-input-row button {
+      padding: 10px 14px;
+      background: var(--border);
+      border: none;
+      border-radius: 8px;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: background 0.15s;
+    }
+
+    .chat-input-row button:hover {
+      background: var(--muted);
+    }
+
+    /* Error toast */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #2a1a1e;
+      border: 1px solid var(--x-color);
+      color: var(--x-color);
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: transform 0.3s cubic-bezier(.34, 1.56, .64, 1);
+      z-index: 100;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Footer */
+    footer {
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="wrap">
+    <header>
+      <h1><span class="x">X</span> Morpion <span class="o">O</span></h1>
+      <p>Multijoueur en temps réel</p>
+    </header>
+
+    <!-- LOBBY -->
+    <div class="card" id="lobby">
+      <div class="lobby-actions">
+        <button class="btn btn-x" onclick="createGame()">
+          ✕ &nbsp;Créer une partie
+        </button>
+      </div>
+      <div class="separator">ou rejoindre</div>
+      <div class="join-form">
+        <input id="codeInput" type="text" placeholder="Code de partie (ex: A3F2)" maxlength="4"
+          oninput="this.value=this.value.toUpperCase()">
+        <button class="btn btn-o" onclick="joinGame()">Rejoindre</button>
+      </div>
+    </div>
+
+    <!-- WAITING -->
+    <div class="card" id="waiting">
+      <div style="text-align:center">
+        <p style="color:var(--muted);font-size:0.8rem;text-transform:uppercase;letter-spacing:.08em">Code de ta partie
+        </p>
+        <div class="game-code" id="displayCode">——</div>
+        <p style="font-size:0.85rem;margin-bottom:8px;">Envoie ce lien à ton ami :</p>
+        <div class="share-link" id="shareLink"></div>
+        <button class="btn btn-neutral" style="width:100%;margin-bottom:12px" onclick="copyLink()">📋 Copier le
+          lien</button>
+        <p style="color:var(--muted);font-size:0.85rem">
+          <span class="pulse"></span>En attente de l'adversaire…
+        </p>
+      </div>
+    </div>
+
+    <!-- GAME -->
+    <div class="card" id="game">
+      <div class="score-bar">
+        <div class="score-player x" id="score-x">
+          <span class="score-label">Joueur</span>
+          <span class="score-symbol x">X</span>
+          <span class="score-num" id="score-x-num">0</span>
+          <span class="score-me" id="me-x"></span>
+        </div>
+        <div class="score-draw">
+          <span class="score-label">Nul</span>
+          <div class="score-num" id="score-draw">0</div>
+        </div>
+        <div class="score-player o" id="score-o">
+          <span class="score-label">Joueur</span>
+          <span class="score-symbol o">O</span>
+          <span class="score-num" id="score-o-num">0</span>
+          <span class="score-me" id="me-o"></span>
+        </div>
+      </div>
+
+      <div id="status-msg">En attente…</div>
+
+      <div class="board" id="board">
+        <!-- Injected by JS -->
+      </div>
+
+      <div class="game-actions">
+        <button class="btn btn-neutral" onclick="requestRestart()" id="btn-restart" style="display:none">🔄
+          Rejouer</button>
+        <button class="btn btn-neutral" onclick="leaveGame()">← Quitter</button>
+      </div>
+    </div>
+
+    <!-- CHAT -->
+    <div class="chat-section card" id="chat-section" style="padding:16px">
+      <div class="chat-toggle" onclick="toggleChat()">
+        <span>💬 Chat</span>
+        <span id="chat-arrow">▼</span>
+      </div>
+      <div id="chat-body" style="display:none">
+        <div class="chat-messages" id="chat-messages"></div>
+        <div class="chat-input-row" style="margin-top:8px">
+          <input type="text" id="chatInput" placeholder="Écris un message…" maxlength="200"
+            onkeydown="if(event.key==='Enter')sendChat()">
+          <button onclick="sendChat()">→</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>Morpion temps réel</footer>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <script>
+    const WS_URL = location.protocol === 'https:'
+      ? `wss://${location.host}`
+      : `ws://${location.host}`;
+
+    let ws = null;
+    let mySymbol = null;
+    let gameId = null;
+    let board = Array(9).fill(null);
+    let scores = { X: 0, O: 0, draw: 0 };
+    let isMyTurn = false;
+    let gameOver = false;
+    let chatOpen = false;
+
+    function connect() {
+      return new Promise((resolve, reject) => {
+        if (ws && ws.readyState === WebSocket.OPEN) return resolve();
+
+        ws = new WebSocket(WS_URL);
+        ws.onopen = resolve;
+        ws.onerror = reject;
+        ws.onmessage = ({ data }) => handleMessage(JSON.parse(data));
+        ws.onclose = () => {
+          if (gameId) addChatMsg('sys', '⚠️', 'Connexion perdue. Actualise la page.');
+        };
+      });
+    }
+
+    function handleMessage(msg) {
+      switch (msg.type) {
+        case 'created':
+          mySymbol = msg.symbol;
+          gameId = msg.gameId;
+          showWaiting();
+          break;
+
+        case 'joined':
+          mySymbol = msg.symbol;
+          gameId = msg.gameId;
+          board = msg.board;
+          scores = msg.scores;
+          showGame();
+          isMyTurn = msg.current === mySymbol;
+          updateBoard();
+          updateStatus(msg.current);
+          markActiveTurn(msg.current);
+          break;
+
+        case 'opponentJoined':
+          board = msg.board;
+          scores = msg.scores;
+          showGame();
+          isMyTurn = msg.current === mySymbol;
+          updateBoard();
+          updateStatus(msg.current);
+          markActiveTurn(msg.current);
+          addChatMsg('sys', '✅', 'Adversaire connecté !');
+          break;
+
+        case 'update':
+          board = msg.board;
+          isMyTurn = msg.current === mySymbol;
+          gameOver = false;
+          updateBoard();
+          updateStatus(msg.current);
+          markActiveTurn(msg.current);
+          break;
+
+        case 'gameOver':
+          board = msg.board;
+          scores = msg.scores;
+          gameOver = true;
+          isMyTurn = false;
+          updateBoard();
+          updateScores();
+          if (msg.winner === 'draw') {
+            setStatus('🤝 Match nul !', 'win');
+          } else {
+            if (msg.line) highlightWin(msg.line, msg.winner);
+            const iWin = msg.winner === mySymbol;
+            setStatus(iWin ? '🏆 Tu gagnes !' : '😞 Tu perds…', 'win');
+          }
+          document.getElementById('btn-restart').style.display = '';
+          break;
+
+        case 'restart':
+          board = msg.board;
+          scores = msg.scores;
+          gameOver = false;
+          isMyTurn = msg.current === mySymbol;
+          updateBoard();
+          updateScores();
+          updateStatus(msg.current);
+          markActiveTurn(msg.current);
+          document.getElementById('btn-restart').style.display = 'none';
+          addChatMsg('sys', '🔄', 'Nouvelle manche !');
+          break;
+
+        case 'message':
+          addChatMsg(msg.from, msg.from, msg.text);
+          break;
+
+        case 'opponentLeft':
+          setStatus('🚪 Adversaire déconnecté', 'win');
+          gameOver = true;
+          addChatMsg('sys', '⚠️', 'L\'adversaire a quitté la partie.');
+          break;
+
+        case 'error':
+          showToast(msg.message);
+          break;
+      }
+    }
+
+    async function createGame() {
+      try {
+        await connect();
+        ws.send(JSON.stringify({ type: 'create' }));
+      } catch (e) { showToast('Impossible de se connecter au serveur.'); }
+    }
+
+    async function joinGame() {
+      const code = document.getElementById('codeInput').value.trim().toUpperCase();
+      if (code.length !== 4) { showToast('Le code doit faire 4 caractères.'); return; }
+      try {
+        await connect();
+        ws.send(JSON.stringify({ type: 'join', gameId: code }));
+      } catch (e) { showToast('Impossible de se connecter au serveur.'); }
+    }
+
+    function makeMove(idx) {
+      if (!isMyTurn || gameOver || board[idx] !== null) return;
+      ws.send(JSON.stringify({ type: 'move', index: idx }));
+    }
+
+    function requestRestart() {
+      ws.send(JSON.stringify({ type: 'restart' }));
+    }
+
+    function leaveGame() {
+      if (ws) ws.close();
+      location.reload();
+    }
+
+    function sendChat() {
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text || !ws) return;
+      ws.send(JSON.stringify({ type: 'message', text }));
+      input.value = '';
+    }
+
+    function copyLink() {
+      const url = document.getElementById('shareLink').textContent;
+      navigator.clipboard.writeText(url).then(() => showToast('✅ Lien copié !'));
+    }
+
+    function showWaiting() {
+      document.getElementById('lobby').style.display = 'none';
+      document.getElementById('waiting').style.display = 'block';
+      document.getElementById('displayCode').textContent = gameId;
+
+      const url = `${location.protocol}//${location.host}?join=${gameId}`;
+      document.getElementById('shareLink').textContent = url;
+    }
+
+    function showGame() {
+      document.getElementById('lobby').style.display = 'none';
+      document.getElementById('waiting').style.display = 'none';
+      document.getElementById('game').style.display = 'block';
+      document.getElementById('chat-section').style.display = 'flex';
+      document.getElementById(`me-${mySymbol.toLowerCase()}`).textContent = '(moi)';
+      buildBoard();
+      updateScores();
+    }
+
+    function buildBoard() {
+      const el = document.getElementById('board');
+      el.innerHTML = '';
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.idx = i;
+        cell.onclick = () => makeMove(i);
+
+        const svgX = `<svg viewBox="0 0 40 40" fill="none" class="svg-x" style="display:none;">
+      <line x1="8" y1="8" x2="32" y2="32" stroke="#e84d6a" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="32" y1="8" x2="8" y2="32" stroke="#e84d6a" stroke-width="4.5" stroke-linecap="round"/>
+    </svg>`;
+        const svgO = `<svg viewBox="0 0 40 40" fill="none" class="svg-o" style="display:none;">
+      <circle cx="20" cy="20" r="12" stroke="#4db8e8" stroke-width="4.5" stroke-linecap="round"/>
+    </svg>`;
+
+        cell.innerHTML = svgX + svgO;
+        el.appendChild(cell);
+      }
+    }
+
+    function updateBoard() {
+      const cells = document.querySelectorAll('.cell');
+      cells.forEach((cell, i) => {
+        const val = board[i];
+        cell.className = 'cell';
+        const sX = cell.querySelector('.svg-x');
+        const sO = cell.querySelector('.svg-o');
+        sX.style.display = 'none'; sX.style.transform = 'scale(0)';
+        sO.style.display = 'none'; sO.style.transform = 'scale(0)';
+
+        if (val) {
+          cell.classList.add('taken');
+          const targetSvg = val === 'X' ? sX : sO;
+          targetSvg.style.display = 'block';
+          setTimeout(() => { targetSvg.style.transform = 'scale(1)'; }, 10);
+        } else {
+          if (!isMyTurn || gameOver) cell.classList.add('blocked');
+        }
+      });
+    }
+
+    function highlightWin(line, symbol) {
+      const cells = document.querySelectorAll('.cell');
+      line.forEach(i => cells[i].classList.add('win-cell', symbol.toLowerCase()));
+    }
+
+    function updateStatus(current) {
+      const isMe = current === mySymbol;
+      if (isMe) {
+        setStatus(`🎯 Ton tour — joue avec ${mySymbol}`, current.toLowerCase());
+      } else {
+        setStatus(`⏳ Tour de l'adversaire (${current})`, current.toLowerCase());
+      }
+    }
+
+    function setStatus(text, cls = '') {
+      const el = document.getElementById('status-msg');
+      el.textContent = text;
+      el.className = cls;
+    }
+
+    function markActiveTurn(current) {
+      document.getElementById('score-x').classList.toggle('active-turn', current === 'X');
+      document.getElementById('score-o').classList.toggle('active-turn', current === 'O');
+    }
+
+    function updateScores() {
+      document.getElementById('score-x-num').textContent = scores.X;
+      document.getElementById('score-o-num').textContent = scores.O;
+      document.getElementById('score-draw').textContent = scores.draw;
+    }
+
+    function addChatMsg(cls, from, text) {
+      const box = document.getElementById('chat-messages');
+      const div = document.createElement('div');
+      div.className = 'chat-msg';
+      div.innerHTML = `<span class="from ${cls}">${from}</span><span class="text">${escHtml(text)}</span>`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function toggleChat() {
+      chatOpen = !chatOpen;
+      document.getElementById('chat-body').style.display = chatOpen ? 'block' : 'none';
+      document.getElementById('chat-arrow').textContent = chatOpen ? '▲' : '▼';
+    }
+
+    function escHtml(t) {
+      return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 3000);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(location.search);
+      const joinCode = params.get('join');
+      if (joinCode && joinCode.length === 4) {
+        document.getElementById('codeInput').value = joinCode.toUpperCase();
+        joinGame();
+      }
+    });
+  </script>
+</body>
+
+</html>
